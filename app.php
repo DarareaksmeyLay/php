@@ -13,6 +13,38 @@ $connection_string = "mysql:host=$host;dbname=$db;charset=UTF8";
 // }
 $connection = new PDO($connection_string,$user,$password);
 
+// Handle Add, Update, and Delete actions
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $connection) {
+    $action = $_POST['action'] ?? '';
+
+    if ($action === 'add') {
+        $name = trim($_POST['name'] ?? '');
+        $gpa = $_POST['gpa'] ?? 0;
+        if ($name !== '') {
+            $stmt = $connection->prepare("INSERT INTO student (name, gpa) VALUES (:name, :gpa)");
+            $stmt->execute([':name' => $name, ':gpa' => $gpa]);
+        }
+    } elseif ($action === 'update') {
+        $id = $_POST['id'] ?? '';
+        $name = trim($_POST['name'] ?? '');
+        $gpa = $_POST['gpa'] ?? 0;
+        if ($id !== '' && $name !== '') {
+            $stmt = $connection->prepare("UPDATE student SET name = :name, gpa = :gpa WHERE id = :id");
+            $stmt->execute([':name' => $name, ':gpa' => $gpa, ':id' => $id]);
+        }
+    } elseif ($action === 'delete') {
+        $id = $_POST['id'] ?? '';
+        if ($id !== '') {
+            $stmt = $connection->prepare("DELETE FROM student WHERE id = :id");
+            $stmt->execute([':id' => $id]);
+        }
+    }
+
+    // Redirect to avoid resubmitting form on page refresh
+    header("Location: " . $_SERVER['PHP_SELF']);
+    exit;
+}
+
 $sql = "SELECT * FROM student";
 
 if($connection){
@@ -78,6 +110,12 @@ if($connection){
             font-weight: 600;
         }
 
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
         .badge-count {
             background: #eff6ff;
             color: var(--primary);
@@ -85,6 +123,49 @@ if($connection){
             font-weight: 600;
             padding: 4px 12px;
             border-radius: 999px;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 8px;
+            padding: 8px 14px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        .btn:hover {
+            opacity: 0.85;
+        }
+
+        .btn-add {
+            background: var(--primary);
+            color: #ffffff;
+        }
+
+        .btn-edit {
+            background: #fef3c7;
+            color: #d97706;
+            padding: 5px 10px;
+            font-size: 0.8rem;
+        }
+
+        .btn-delete {
+            background: #fee2e2;
+            color: #dc2626;
+            padding: 5px 10px;
+            font-size: 0.8rem;
+        }
+
+        .btn-cancel {
+            background: #e5e7eb;
+            color: var(--text);
+        }
+
+        .actions-cell {
+            display: flex;
+            gap: 8px;
         }
 
         .table-wrapper {
@@ -146,6 +227,62 @@ if($connection){
             padding: 32px;
             color: var(--muted);
         }
+
+        /* Modal styles */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.45);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background: var(--card);
+            width: 100%;
+            max-width: 400px;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+        }
+
+        .modal h3 {
+            margin-bottom: 16px;
+            font-size: 1.15rem;
+        }
+
+        .form-group {
+            margin-bottom: 14px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: var(--muted);
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.95rem;
+        }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 20px;
+        }
     </style>
 </head>
 <body>
@@ -153,7 +290,10 @@ if($connection){
 <div class="container">
     <div class="header">
         <h2>Students</h2>
-        <span class="badge-count"><?php echo count($data); ?> Total</span>
+        <div class="header-actions">
+            <span class="badge-count"><?php echo count($data); ?> Total</span>
+            <button type="button" class="btn btn-add" onclick="openAddModal()">+ Add Student</button>
+        </div>
     </div>
 
     <div class="table-wrapper">
@@ -164,6 +304,7 @@ if($connection){
                     <th>Name</th>
                     <th>ID</th>
                     <th>GPA</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -178,11 +319,24 @@ if($connection){
                                     <?php echo number_format((float)$row["gpa"], 2); ?>
                                 </span>
                             </td>
+                            <td>
+                                <div class="actions-cell">
+                                    <button type="button" class="btn btn-edit" 
+                                        onclick="openEditModal('<?php echo htmlspecialchars($row['id'], ENT_QUOTES); ?>', '<?php echo htmlspecialchars($row['name'], ENT_QUOTES); ?>', '<?php echo htmlspecialchars($row['gpa'], ENT_QUOTES); ?>')">
+                                        Update
+                                    </button>
+                                    <form method="POST" style="display:inline;" onsubmit="return confirm('Are you sure you want to delete this student?');">
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="id" value="<?php echo htmlspecialchars($row['id']); ?>">
+                                        <button type="submit" class="btn btn-delete">Delete</button>
+                                    </form>
+                                </div>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                 <?php else: ?>
                     <tr>
-                        <td colspan="4" class="empty-state">No student records found.</td>
+                        <td colspan="5" class="empty-state">No student records found.</td>
                     </tr>
                 <?php endif; ?>
             </tbody>
@@ -190,7 +344,73 @@ if($connection){
     </div>
 </div>
 
+<!-- Add / Update Modal -->
+<div class="modal-overlay" id="studentModal">
+    <div class="modal">
+        <h3 id="modalTitle">Add Student</h3>
+        <form method="POST">
+            <input type="hidden" name="action" id="formAction" value="add">
+            <input type="hidden" name="id" id="studentId">
+
+            <div class="form-group">
+                <label for="studentName">Name</label>
+                <input type="text" id="studentName" name="name" required placeholder="Enter student name">
+            </div>
+
+            <div class="form-group">
+                <label for="studentGpa">GPA</label>
+                <input type="number" step="0.01" min="0" max="4" id="studentGpa" name="gpa" required placeholder="e.g. 3.50">
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-cancel" onclick="closeModal()">Cancel</button>
+                <button type="submit" class="btn btn-add" id="submitBtn">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    const modal = document.getElementById('studentModal');
+    const modalTitle = document.getElementById('modalTitle');
+    const formAction = document.getElementById('formAction');
+    const studentId = document.getElementById('studentId');
+    const studentName = document.getElementById('studentName');
+    const studentGpa = document.getElementById('studentGpa');
+    const submitBtn = document.getElementById('submitBtn');
+
+    function openAddModal() {
+        modalTitle.textContent = 'Add Student';
+        formAction.value = 'add';
+        studentId.value = '';
+        studentName.value = '';
+        studentGpa.value = '';
+        submitBtn.textContent = 'Add';
+        modal.classList.add('active');
+    }
+
+    function openEditModal(id, name, gpa) {
+        modalTitle.textContent = 'Update Student';
+        formAction.value = 'update';
+        studentId.value = id;
+        studentName.value = name;
+        studentGpa.value = gpa;
+        submitBtn.textContent = 'Update';
+        modal.classList.add('active');
+    }
+
+    function closeModal() {
+        modal.classList.remove('active');
+    }
+
+    // Close modal when clicking outside the box
+    modal.addEventListener('click', function(e) {
+        if (e.target === modal) {
+            closeModal();
+        }
+    });
+</script>
+
 </body>
-</html>
 </html>
 <!--    -->
