@@ -1,4 +1,4 @@
-<?php 
+<!-- <?php 
 require(app.php);
 $sql = "SELECT * FROM student";
 $handler = $conn->query(sql);
@@ -32,4 +32,4 @@ $result = $handler->fetchAll(PDO::FETCH_ASSOC);
         </tbody>
     </table>
 </body>
-</html>
+</html> -->

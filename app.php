@@ -1,36 +1,52 @@
 <?php
+$host = 'localhost';
+$port = '5432';
+$db = 'postgres';
+$user = 'postgres';
+$password = 'smey123'; // Update to match your PostgreSQL password
 
-$host ='localhost';
-$db = 'sv35_db';
-$user = 'root';
-$password ='123';
-
-$connection_string = "mysql:host=$host;dbname=$db;charset=UTF8";
+$connection_string = "pgsql:host=$host;port=$port;dbname=$db";
 // try{
-//     $pdo = new PDO($connection, $user,$password);
-// }catch(PDOExceptopn $e){
+//     $pdo = new PDO($connection_string, $user, $password);
+// }catch(PDOException $e){
 //     echo $e->getMessage();
 // }
-$connection = new PDO($connection_string,$user,$password);
+$connection = new PDO($connection_string, $user, $password, [
+    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION
+]);
 
+// Handle Add, Update, and Delete actions
 // Handle Add, Update, and Delete actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $connection) {
     $action = $_POST['action'] ?? '';
 
     if ($action === 'add') {
         $name = trim($_POST['name'] ?? '');
+        $email = trim($_POST['email'] ?? '');
         $gpa = $_POST['gpa'] ?? 0;
-        if ($name !== '') {
-            $stmt = $connection->prepare("INSERT INTO student (name, gpa) VALUES (:name, :gpa)");
-            $stmt->execute([':name' => $name, ':gpa' => $gpa]);
+        if ($name !== '' && $email !== '') {
+            $stmt = $connection->prepare(
+                "INSERT INTO student (name, email, gpa) VALUES (:name, :email, :gpa)"
+            );
+            $stmt->execute([
+                ':name' => $name,
+                ':email' => $email,
+                ':gpa' => $gpa,
+            ]);
         }
     } elseif ($action === 'update') {
         $id = $_POST['id'] ?? '';
         $name = trim($_POST['name'] ?? '');
         $gpa = $_POST['gpa'] ?? 0;
         if ($id !== '' && $name !== '') {
-            $stmt = $connection->prepare("UPDATE student SET name = :name, gpa = :gpa WHERE id = :id");
-            $stmt->execute([':name' => $name, ':gpa' => $gpa, ':id' => $id]);
+            $stmt = $connection->prepare(
+                "UPDATE student SET name = :name, gpa = :gpa WHERE id = :id"
+            );
+            $stmt->execute([
+                ':name' => $name,
+                ':gpa' => $gpa,
+                ':id' => $id,
+            ]);
         }
     } elseif ($action === 'delete') {
         $id = $_POST['id'] ?? '';
@@ -45,16 +61,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $connection) {
     exit;
 }
 
-$sql = "SELECT * FROM student";
 
-if($connection){
+$sql = "SELECT * FROM student ORDER BY id ASC";
+
+if ($connection) {
     $handler = $connection->query($sql);
     $data = $handler->fetchAll(PDO::FETCH_ASSOC);
     // foreach($data as $student){
     //     echo "Student id: $student[id] => $student[name] \n";
-    // } 
-}
- else{
+    // }
+} else {
     echo "connection failed!";
 }
 ?>
@@ -321,7 +337,7 @@ if($connection){
                             </td>
                             <td>
                                 <div class="actions-cell">
-                                    <button type="button" class="btn btn-edit" 
+                                    <button type="button" class="btn btn-edit"
                                         onclick="openEditModal('<?php echo htmlspecialchars($row['id'], ENT_QUOTES); ?>', '<?php echo htmlspecialchars($row['name'], ENT_QUOTES); ?>', '<?php echo htmlspecialchars($row['gpa'], ENT_QUOTES); ?>')">
                                         Update
                                     </button>
@@ -352,9 +368,23 @@ if($connection){
             <input type="hidden" name="action" id="formAction" value="add">
             <input type="hidden" name="id" id="studentId">
 
+            <!-- <div class="form-group">
+                <label for="studentName">Name</label>
+                <input type="text" id="studentName" name="name" required placeholder="Enter student name">
+            </div>
+
+            <div class="form-group">
+                <label for="studentGpa">GPA</label>
+                <input type="number" step="0.01" min="0" max="4" id="studentGpa" name="gpa" required placeholder="e.g. 3.50">
+            </div> -->
             <div class="form-group">
                 <label for="studentName">Name</label>
                 <input type="text" id="studentName" name="name" required placeholder="Enter student name">
+            </div>
+
+            <div class="form-group">
+                <label for="studentEmail">Email</label>
+                <input type="email" id="studentEmail" name="email" required placeholder="e.g. student@gmail.com">
             </div>
 
             <div class="form-group">
@@ -378,6 +408,7 @@ if($connection){
     const studentName = document.getElementById('studentName');
     const studentGpa = document.getElementById('studentGpa');
     const submitBtn = document.getElementById('submitBtn');
+    const studentEmail = document.getElementById('studentEmail');
 
     function openAddModal() {
         modalTitle.textContent = 'Add Student';
@@ -388,6 +419,7 @@ if($connection){
         submitBtn.textContent = 'Add';
         modal.classList.add('active');
     }
+    
 
     function openEditModal(id, name, gpa) {
         modalTitle.textContent = 'Update Student';
